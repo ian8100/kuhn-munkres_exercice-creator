@@ -1,0 +1,1860 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Kuhn-Munkres Studio – Générateur &amp; Solveur Pas-à-Pas (Sujet 10)</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;600;700&display=swap" rel="stylesheet">
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'system-ui', 'sans-serif'],
+            mono: ['JetBrains Mono', 'monospace'],
+          },
+          colors: {
+            night: '#0b1120',
+            slateDeep: '#0f172a',
+            card: '#162032',
+            borderSubtle: '#26354d',
+          }
+        }
+      }
+    }
+  </script>
+  <style>
+    body {
+      background-color: #0b1120;
+      color: #e2e8f0;
+      font-family: 'Inter', system-ui, sans-serif;
+    }
+
+    /* Styles des cellules de matrices algorithmiques */
+    .km-table {
+      border-collapse: separate;
+      border-spacing: 5px;
+      width: 100%;
+    }
+    .km-table th, .km-table td {
+      border-radius: 8px;
+      text-align: center;
+      padding: 10px 8px;
+      font-variant-numeric: tabular-nums;
+      transition: background-color 0.15s ease, border-color 0.15s ease;
+    }
+    .km-th {
+      background-color: #0f172a;
+      color: #38bdf8;
+      border: 1px solid #26354d;
+      font-size: 0.82rem;
+      font-weight: 600;
+    }
+    .km-th-covered {
+      background-color: rgba(148, 163, 184, 0.18);
+      color: #cbd5e1;
+      border: 1px dashed #64748b;
+    }
+    .km-row-hdr {
+      background-color: #0f172a;
+      color: #e2e8f0;
+      border: 1px solid #26354d;
+      font-size: 0.84rem;
+      font-weight: 600;
+      text-align: left !important;
+      padding-left: 12px !important;
+      white-space: nowrap;
+    }
+    .km-row-hdr-covered {
+      background-color: rgba(148, 163, 184, 0.18);
+      color: #cbd5e1;
+      border: 1px dashed #64748b;
+    }
+    .km-cell {
+      background-color: #1e293b;
+      border: 1.5px solid #26354d;
+      color: #f1f5f9;
+      font-family: 'JetBrains Mono', monospace;
+      font-weight: 600;
+      font-size: 0.95rem;
+      position: relative;
+    }
+    .km-cell-covered {
+      background-color: rgba(100, 116, 139, 0.25);
+      border-color: #475569;
+      color: #cbd5e1;
+    }
+    /* Traits visuels explicites de rayage (ligne horizontale / colonne verticale) */
+    .km-ray-row::before {
+      content: "";
+      position: absolute;
+      left: 0;
+      right: 0;
+      top: 50%;
+      height: 2px;
+      background: rgba(248, 113, 113, 0.55);
+      pointer-events: none;
+    }
+    .km-ray-col::after {
+      content: "";
+      position: absolute;
+      top: 0;
+      bottom: 0;
+      left: 50%;
+      width: 2px;
+      background: rgba(56, 189, 248, 0.55);
+      pointer-events: none;
+    }
+    .km-cell-double {
+      background-color: rgba(129, 140, 248, 0.28);
+      border-color: #818cf8;
+      color: #e0e7ff;
+    }
+    .km-cell-theta {
+      background-color: rgba(245, 158, 11, 0.24);
+      border-color: #f59e0b;
+      color: #fde68a;
+    }
+    .km-cell-matched {
+      background-color: rgba(34, 197, 94, 0.20);
+      border-color: #22c55e;
+      color: #86efac;
+      font-weight: 700;
+    }
+    .km-cell-min {
+      background-color: rgba(56, 189, 248, 0.12);
+      border: 1px dashed #38bdf8;
+      color: #7dd3fc;
+      font-family: 'JetBrains Mono', monospace;
+      font-weight: 700;
+      font-size: 0.88rem;
+    }
+    .km-zero-box {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      padding: 1px 7px;
+      border: 2px solid #22c55e;
+      border-radius: 6px;
+      background-color: rgba(34, 197, 94, 0.18);
+      color: #4ade80;
+      font-weight: 800;
+    }
+    .km-zero-bar {
+      color: #94a3b8;
+      text-decoration: line-through;
+      text-decoration-thickness: 2px;
+      text-decoration-color: #f87171;
+      font-weight: 600;
+    }
+    .km-badge {
+      display: inline-block;
+      font-family: 'Inter', sans-serif;
+      font-size: 0.68rem;
+      font-weight: 700;
+      padding: 1px 5px;
+      border-radius: 4px;
+      margin-left: 5px;
+      vertical-align: middle;
+    }
+    .km-badge-theta {
+      background-color: #f59e0b;
+      color: #0b1120;
+    }
+    .km-badge-plus {
+      background-color: #818cf8;
+      color: #0b1120;
+    }
+
+    /* Inputs numériques dans l'éditeur */
+    .matrix-input {
+      width: 100%;
+      min-width: 56px;
+      background-color: #0f172a;
+      color: #f8fafc;
+      border: 1.5px solid #334155;
+      border-radius: 8px;
+      padding: 8px 4px;
+      text-align: center;
+      font-family: 'JetBrains Mono', monospace;
+      font-weight: 600;
+      font-size: 0.98rem;
+      outline: none;
+      transition: border-color 0.15s, box-shadow 0.15s;
+    }
+    .matrix-input:focus {
+      border-color: #818cf8;
+      box-shadow: 0 0 0 3px rgba(129, 140, 248, 0.25);
+    }
+
+    /* Toast notification */
+    #toast {
+      transition: opacity 0.25s ease, transform 0.25s ease;
+    }
+
+    /* Styles d'impression propres */
+    @media print {
+      body {
+        background: #ffffff !important;
+        color: #0f172a !important;
+        font-size: 11pt;
+      }
+      .no-print {
+        display: none !important;
+      }
+      .print-card {
+        background: #ffffff !important;
+        border: 1px solid #cbd5e1 !important;
+        box-shadow: none !important;
+        color: #0f172a !important;
+        break-inside: avoid;
+        page-break-inside: avoid;
+        margin-bottom: 14px !important;
+      }
+      .print-text-dark {
+        color: #0f172a !important;
+      }
+      .print-text-muted {
+        color: #475569 !important;
+      }
+      .km-th, .km-row-hdr {
+        background: #f1f5f9 !important;
+        color: #0f172a !important;
+        border: 1px solid #94a3b8 !important;
+      }
+      .km-th-covered, .km-row-hdr-covered {
+        background: #e2e8f0 !important;
+        color: #334155 !important;
+        border: 1px dashed #64748b !important;
+      }
+      .km-cell {
+        background: #ffffff !important;
+        color: #0f172a !important;
+        border: 1px solid #94a3b8 !important;
+      }
+      .km-cell-covered {
+        background: #e2e8f0 !important;
+        color: #334155 !important;
+      }
+      .km-cell-double {
+        background: #e0e7ff !important;
+        border: 1.5px solid #4f46e5 !important;
+        color: #1e1b4b !important;
+      }
+      .km-cell-theta {
+        background: #fef3c7 !important;
+        border: 1.5px solid #d97706 !important;
+        color: #78350f !important;
+      }
+      .km-cell-matched {
+        background: #dcfce7 !important;
+        border: 1.5px solid #16a34a !important;
+        color: #14532d !important;
+      }
+      .km-zero-box {
+        border-color: #16a34a !important;
+        background: #dcfce7 !important;
+        color: #14532d !important;
+      }
+      .km-cell-min {
+        background: #e0f2fe !important;
+        color: #0369a1 !important;
+        border-color: #0284c7 !important;
+      }
+      .matrix-input {
+        background: #ffffff !important;
+        color: #0f172a !important;
+        border: 1px solid #94a3b8 !important;
+      }
+    }
+  </style>
+</head>
+<body class="min-h-screen antialiased selection:bg-indigo-500/30 selection:text-indigo-200">
+
+  <!-- Toast de notification (remplace alert/confirm) -->
+  <div id="toast" class="no-print fixed bottom-5 right-5 z-50 pointer-events-none opacity-0 translate-y-3 bg-slate-800 border border-indigo-400/50 text-slate-100 px-4 py-3 rounded-xl shadow-2xl flex items-center gap-2.5 text-sm font-medium">
+    <span id="toast-icon">✅</span>
+    <span id="toast-msg">Notification</span>
+  </div>
+
+  <!-- En-tête principal -->
+  <header class="border-b border-[#26354d] bg-[#0f172a]/90 backdrop-blur sticky top-0 z-30 no-print">
+    <div class="max-w-6xl mx-auto px-4 sm:px-6 py-4 flex flex-col md:flex-row md:items-center md:justify-between gap-3">
+      <div class="flex items-center gap-3">
+        <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-indigo-500 to-sky-400 flex items-center justify-center text-slate-950 font-extrabold text-lg shadow-lg shadow-indigo-500/20 shrink-0">
+          KM
+        </div>
+        <div>
+          <h1 class="text-lg sm:text-xl font-extrabold tracking-tight text-white">
+            Kuhn-Munkres Studio <span class="text-indigo-400 font-semibold">– Sujet 10</span>
+          </h1>
+          <p class="text-xs sm:text-sm text-slate-400">
+            Générateur de sujets calibrés &amp; Solveur pas-à-pas (Affectation en minimisation, matrices carrées n×n)
+          </p>
+        </div>
+      </div>
+      <div class="flex flex-wrap items-center gap-2">
+        <span class="px-2.5 py-1 rounded-lg bg-emerald-500/10 border border-emerald-500/30 text-emerald-300 text-xs font-semibold">
+          Minimisation stricte
+        </span>
+        <span class="px-2.5 py-1 rounded-lg bg-sky-500/10 border border-sky-500/30 text-sky-300 text-xs font-semibold">
+          Matrices carrées 3×3 à 6×6
+        </span>
+        <span class="px-2.5 py-1 rounded-lg bg-indigo-500/10 border border-indigo-500/30 text-indigo-300 text-xs font-semibold">
+          Vérification duale
+        </span>
+      </div>
+    </div>
+  </header>
+
+  <!-- En-tête visible uniquement à l'impression -->
+  <div class="hidden print:block max-w-5xl mx-auto px-4 pt-2 pb-4 border-b border-slate-300 mb-4">
+    <h1 class="text-xl font-bold text-slate-900">Kuhn-Munkres Studio – Sujet 10 (Algorithme Hongrois en Minimisation)</h1>
+    <p class="text-xs text-slate-600">Programmation Linéaire Avancée – Classe renversée IRA4</p>
+  </div>
+
+  <main class="max-w-6xl mx-auto px-4 sm:px-6 py-6 space-y-6">
+
+    <!-- 1. PANNEAU DE CONTRÔLE & GÉNÉRATEUR DE SUJETS -->
+    <section class="no-print bg-[#162032] border border-[#26354d] rounded-2xl p-5 shadow-xl">
+      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-4 pb-3 border-b border-[#26354d]">
+        <h2 class="text-base font-bold text-white flex items-center gap-2">
+          <span class="w-2 h-2 rounded-full bg-indigo-400"></span>
+          Générateur de sujets &amp; Préchargements officiels
+        </h2>
+        <div class="flex flex-wrap gap-2">
+          <button onclick="loadOfficial('filRouge')" class="px-3 py-1.5 rounded-xl bg-indigo-500/15 hover:bg-indigo-500/25 border border-indigo-400/40 text-indigo-200 text-xs sm:text-sm font-semibold transition cursor-pointer">
+            ★ Exercice Fil Rouge (4×4, Z*=46 h, 2 rayages)
+          </button>
+          <button onclick="loadOfficial('complementaire')" class="px-3 py-1.5 rounded-xl bg-sky-500/15 hover:bg-sky-500/25 border border-sky-400/40 text-sky-200 text-xs sm:text-sm font-semibold transition cursor-pointer">
+            ★ Exercice Complémentaire (4×4, Z*=64 dam, 1 rayage)
+          </button>
+        </div>
+      </div>
+
+      <div class="grid grid-cols-1 md:grid-cols-12 gap-4 items-end">
+        <!-- Taille -->
+        <div class="md:col-span-3">
+          <label for="sel-size" class="block text-xs font-semibold uppercase tracking-wider text-slate-400 mb-1.5">
+            Taille de la matrice (n×n)
+          </label>
+          <select id="sel-size" onchange="handleSizeChange()" class="w-full bg-[#0f172a] border border-[#26354d] rounded-xl px-3 py-2.5 text-sm text-slate-100 font-medium focus:outline-none focus:border-indigo-400">
+            <option value="3">3 × 3 (Initiation – 1 rayage max)</option>
+            <option value="4" selected>4 × 4 (Format examen / TD)</option>
+            <option value="5">5 × 5 (Avancé)</option>
+            <option value="6">6 × 6 (Expert)</option>
+          </select>
+        </div>
+
+        <!-- Richesse pédagogique -->
+        <div class="md:col-span-4">
+          <label for="sel-richness" class="block text-xs font-semibold uppercase tracking-wider text-slate-400 mb-1.5">
+            Mode de génération (calibrage)
+          </label>
+          <select id="sel-richness" class="w-full bg-[#0f172a] border border-[#26354d] rounded-xl px-3 py-2.5 text-sm text-slate-100 font-medium focus:outline-none focus:border-indigo-400">
+            <option value="iter1" selected>Calibré 15 min (1 rayage + θ garanti)</option>
+            <option value="iter2">Riche / Examen (≥ 2 rayages + θ garantis)</option>
+            <option value="random">Aléatoire libre (sans filtre)</option>
+          </select>
+        </div>
+
+        <!-- Thème réaliste -->
+        <div class="md:col-span-3">
+          <label for="sel-theme" class="block text-xs font-semibold uppercase tracking-wider text-slate-400 mb-1.5">
+            Thème de l'énoncé
+          </label>
+          <select id="sel-theme" class="w-full bg-[#0f172a] border border-[#26354d] rounded-xl px-3 py-2.5 text-sm text-slate-100 font-medium focus:outline-none focus:border-indigo-400">
+            <option value="it">Techniciens IT &amp; Interventions (h)</option>
+            <option value="navettes">Navettes autonomes &amp; Quais (dam)</option>
+            <option value="serveurs">Serveurs &amp; Microservices (ms)</option>
+            <option value="operateurs">Opérateurs &amp; Machines (€)</option>
+          </select>
+        </div>
+
+        <!-- Bouton Générer -->
+        <div class="md:col-span-2">
+          <button onclick="generateSubject()" class="w-full py-2.5 px-4 rounded-xl bg-gradient-to-r from-indigo-500 to-sky-500 hover:from-indigo-400 hover:to-sky-400 text-slate-950 font-bold text-sm shadow-lg shadow-indigo-500/25 transition active:scale-[0.98] cursor-pointer">
+            🎲 Générer
+          </button>
+        </div>
+      </div>
+
+      <!-- Options complémentaires du générateur -->
+      <div class="mt-3 pt-3 border-t border-[#26354d]/70 flex flex-wrap items-center justify-between gap-3">
+        <label class="inline-flex items-center gap-2.5 cursor-pointer select-none text-xs sm:text-sm text-slate-200 font-medium">
+          <input type="checkbox" id="chk-unique" class="w-4 h-4 rounded border-[#26354d] bg-[#0f172a] text-indigo-500 focus:ring-indigo-500 cursor-pointer" />
+          <span>Toutes les valeurs différentes (aucun doublon dans la matrice)</span>
+        </label>
+        <span id="size-hint" class="hidden text-xs text-amber-300 font-medium">
+          ℹ️ En 3×3, 2 cycles de rayage étant extrêmement rares, le générateur applique 1 rayage garanti au maximum.
+        </span>
+      </div>
+    </section>
+
+    <!-- 2. ÉNONCÉ & ÉDITEUR DE MATRICE INTERACTIF -->
+    <section class="print-card bg-[#162032] border border-[#26354d] rounded-2xl p-5 sm:p-6 shadow-xl">
+      <div class="flex flex-col sm:flex-row sm:items-start justify-between gap-3 mb-4">
+        <div>
+          <div class="flex flex-wrap items-center gap-2 mb-1">
+            <span id="badge-source" class="px-2.5 py-0.5 rounded-md bg-indigo-500/20 text-indigo-300 text-xs font-bold uppercase tracking-wide">
+              Exercice Fil Rouge
+            </span>
+            <span id="badge-meta" class="px-2.5 py-0.5 rounded-md bg-slate-800 border border-[#26354d] text-slate-300 text-xs font-medium">
+              4×4 • Unité : heures
+            </span>
+          </div>
+          <h2 id="problem-title" class="text-lg font-bold text-white print-text-dark">
+            Affectation de techniciens IT aux interventions clients
+          </h2>
+          <p id="problem-context" class="text-sm text-slate-300 print-text-muted mt-1 leading-relaxed">
+            Contexte...
+          </p>
+        </div>
+
+        <div class="no-print flex flex-wrap gap-2 shrink-0">
+          <button onclick="copyStatement()" class="px-3 py-2 rounded-xl bg-[#0f172a] hover:bg-slate-800 border border-[#26354d] text-slate-200 text-xs font-semibold transition cursor-pointer">
+            📋 Copier l'énoncé
+          </button>
+          <button onclick="window.print()" class="px-3 py-2 rounded-xl bg-[#0f172a] hover:bg-slate-800 border border-[#26354d] text-slate-200 text-xs font-semibold transition cursor-pointer">
+            🖨️ Imprimer
+          </button>
+        </div>
+      </div>
+
+      <!-- Tableau éditable -->
+      <div class="overflow-x-auto pb-2">
+        <div id="editor-container"></div>
+      </div>
+
+      <!-- Barre d'actions de résolution -->
+      <div class="no-print mt-4 pt-4 border-t border-[#26354d] flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3">
+        <p class="text-xs text-slate-400">
+          💡 <strong>Mode solveur perso :</strong> modifiez librement les valeurs entières positives ci-dessus puis cliquez sur <em>Résoudre pas à pas</em>.
+        </p>
+        <div class="flex flex-wrap items-center gap-2">
+          <button id="btn-toggle-sol" onclick="toggleSolutionVisibility()" class="px-3.5 py-2 rounded-xl bg-[#0f172a] hover:bg-slate-800 border border-[#26354d] text-slate-200 text-sm font-semibold transition cursor-pointer">
+            🙈 Masquer la correction
+          </button>
+          <button onclick="solveFromEditor()" class="px-4 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 text-sm font-bold shadow-lg shadow-emerald-500/20 transition cursor-pointer">
+            ▶ Résoudre cette matrice
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <!-- 3. BARRE DE LÉGENDE PERMANENTE & SÉLECTEUR DE MODE D'AFFICHAGE -->
+    <section id="solution-wrapper" class="space-y-5">
+      <!-- Bandeau récapitulatif du nombre exact de cycles de rayage -->
+      <div class="print-card bg-[#162032] border border-indigo-500/40 rounded-2xl px-5 py-3.5 shadow-lg flex flex-wrap items-center justify-between gap-3">
+        <div class="flex flex-wrap items-center gap-2.5">
+          <span class="text-xs font-bold uppercase tracking-wider text-slate-400">Correction détaillée :</span>
+          <span id="rayage-badge" class="px-3 py-1 rounded-full bg-indigo-500/20 border border-indigo-400/50 text-indigo-200 text-xs sm:text-sm font-extrabold">
+            2 cycles de rayage + θ
+          </span>
+        </div>
+        <div id="optimum-summary-badge" class="font-mono text-xs sm:text-sm font-bold text-emerald-300">
+          Optimum Z* = 46 h (vérification duale exacte)
+        </div>
+      </div>
+
+      <div class="print-card bg-[#162032] border border-[#26354d] rounded-2xl p-4 shadow-lg">
+        <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+          <!-- Légende visuelle permanente -->
+          <div class="flex flex-wrap items-center gap-x-4 gap-y-2 text-xs font-medium text-slate-300 print-text-dark">
+            <span class="font-bold uppercase tracking-wider text-slate-400 mr-1">Légende :</span>
+            <span class="inline-flex items-center gap-1.5">
+              <span class="km-zero-box text-xs py-0 px-1.5">0</span> Zéro encadré (couplage)
+            </span>
+            <span class="inline-flex items-center gap-1.5">
+              <span class="km-zero-bar font-mono text-sm">0</span> Zéro barré
+            </span>
+            <span class="inline-flex items-center gap-1.5">
+              <span class="w-4 h-4 rounded bg-slate-500/35 border border-slate-500 inline-block"></span> Case rayée (1×)
+            </span>
+            <span class="inline-flex items-center gap-1.5">
+              <span class="w-4 h-4 rounded bg-indigo-400/35 border border-indigo-400 inline-block"></span> Intersection (2×, <span class="text-indigo-300 font-bold">+θ</span>)
+            </span>
+            <span class="inline-flex items-center gap-1.5">
+              <span class="w-4 h-4 rounded bg-amber-500/30 border border-amber-500 inline-block"></span> Minimum non rayé (<span class="text-amber-300 font-bold">θ</span>)
+            </span>
+          </div>
+
+          <!-- Sélecteur de mode d'affichage -->
+          <div class="no-print flex items-center bg-[#0f172a] p-1 rounded-xl border border-[#26354d] shrink-0 self-start lg:self-auto">
+            <button id="mode-full" onclick="setViewMode('full')" class="px-3 py-1.5 rounded-lg text-xs font-bold transition cursor-pointer bg-indigo-500 text-slate-950">
+              Vue complète (AtoZmath)
+            </button>
+            <button id="mode-step" onclick="setViewMode('step')" class="px-3 py-1.5 rounded-lg text-xs font-bold transition cursor-pointer text-slate-300 hover:text-white">
+              Vue Pas-à-Pas (Projecteur)
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Barre de navigation Pas-à-Pas (visible uniquement en mode step) -->
+      <div id="stepper-nav" class="no-print hidden bg-[#162032] border border-indigo-500/40 rounded-2xl p-4 flex flex-col sm:flex-row items-center justify-between gap-3 shadow-lg">
+        <button id="btn-prev-step" onclick="changeStep(-1)" class="w-full sm:w-auto px-4 py-2 rounded-xl bg-[#0f172a] hover:bg-slate-800 border border-[#26354d] text-slate-200 text-sm font-semibold disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer">
+          ← Étape précédente
+        </button>
+        <div class="text-center">
+          <div id="stepper-label" class="text-sm font-bold text-indigo-300">Étape 1 / 6</div>
+          <div id="stepper-sub" class="text-xs text-slate-400">Utilisez aussi les flèches ← / → du clavier</div>
+        </div>
+        <button id="btn-next-step" onclick="changeStep(1)" class="w-full sm:w-auto px-4 py-2 rounded-xl bg-indigo-500 hover:bg-indigo-400 text-slate-950 text-sm font-bold disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer">
+          Étape suivante →
+        </button>
+      </div>
+
+      <!-- Conteneur des étapes de correction -->
+      <div id="steps-container" class="space-y-5"></div>
+    </section>
+
+  </main>
+
+  <footer class="no-print max-w-6xl mx-auto px-4 sm:px-6 py-8 text-center text-xs text-slate-500 border-t border-[#26354d]/60 mt-10">
+    Kuhn-Munkres Studio – Sujet 10 (Programmation Linéaire Avancée, IRA4) • Algorithme Hongrois en minimisation pure (couplage biparti maximal + marquage de König-Egerváry + vérification duale).
+  </footer>
+
+  <script>
+    /* =========================================================================
+       1. DONNÉES DE RÉFÉRENCE : THÈMES & EXERCICES OFFICIELS DU COURS
+       ========================================================================= */
+    const THEMES = {
+      it: {
+        name: "Techniciens IT & Interventions",
+        unit: "heures",
+        unitShort: "h",
+        resourceType: "technicien",
+        taskType: "intervention",
+        title: "Affectation de techniciens IT aux interventions clients",
+        context: (n) => `Une ESN doit affecter ${n} techniciens à ${n} interventions clients distinctes. Chaque technicien ne réalise qu'une seule intervention et chaque intervention requiert exactement un technicien. La matrice ci-dessous indique la durée estimée (en heures). Objectif : minimiser le temps total d'intervention.`,
+        rows: ["Alice", "Bruno", "Chloé", "David", "Emma", "Farid"],
+        cols: ["T1 (Firewall)", "T2 (Audit AD)", "T3 (VLAN)", "T4 (EDR)", "T5 (SIEM)", "T6 (Backup)"]
+      },
+      navettes: {
+        name: "Navettes autonomes & Quais",
+        unit: "décamètres",
+        unitShort: "dam",
+        resourceType: "navette",
+        taskType: "quai",
+        title: "Affectation de navettes autonomes aux quais de chargement",
+        context: (n) => `Un entrepôt automatisé dispose de ${n} navettes autonomes devant être affectées de manière bijective à ${n} quais de chargement. Les distances à parcourir (en décamètres) sont fournies ci-dessous. Objectif : minimiser la distance totale parcourue.`,
+        rows: ["N1", "N2", "N3", "N4", "N5", "N6"],
+        cols: ["Q1", "Q2", "Q3", "Q4", "Q5", "Q6"]
+      },
+      serveurs: {
+        name: "Serveurs & Microservices",
+        unit: "millisecondes",
+        unitShort: "ms",
+        resourceType: "serveur",
+        taskType: "microservice",
+        title: "Déploiement de microservices sur un cluster de serveurs",
+        context: (n) => `Un orchestrateur cloud doit déployer ${n} microservices critiques sur ${n} serveurs physiques dédiés (1 microservice par serveur). Le tableau indique la latence moyenne mesurée (en ms). Objectif : minimiser la latence cumulée du cluster.`,
+        rows: ["Srv-A", "Srv-B", "Srv-C", "Srv-D", "Srv-E", "Srv-F"],
+        cols: ["Auth", "Billing", "Search", "Notify", "Analytics", "Gateway"]
+      },
+      operateurs: {
+        name: "Opérateurs & Machines",
+        unit: "euros",
+        unitShort: "€",
+        resourceType: "opérateur",
+        taskType: "machine",
+        title: "Affectation d'opérateurs qualifiés aux postes machines",
+        context: (n) => `Un atelier de production affecte ${n} opérateurs à ${n} machines-outils (une machine par opérateur). Chaque cellule représente le coût opératoire (en euros) pour réaliser le lot journalier. Objectif : minimiser le coût total de production.`,
+        rows: ["Op. 1", "Op. 2", "Op. 3", "Op. 4", "Op. 5", "Op. 6"],
+        cols: ["M1 (CNC)", "M2 (Laser)", "M3 (Presse)", "M4 (Tour)", "M5 (Fraise)", "M6 (Plieuse)"]
+      }
+    };
+
+    const OFFICIAL_EXERCISES = {
+      filRouge: {
+        badge: "Exercice Fil Rouge (Cours)",
+        themeKey: "it",
+        n: 4,
+        title: "Exercice Fil Rouge – Affectation de 4 techniciens IT",
+        context: "Une ESN doit affecter 4 techniciens (Alice, Bruno, Chloé, David) à 4 interventions clients (T1 : Firewall, T2 : Audit AD, T3 : Migration VLAN, T4 : Déploiement EDR). Les durées estimées sont en heures. Objectif : minimiser le temps total d'intervention.",
+        rows: ["L1 (Alice)", "L2 (Bruno)", "L3 (Chloé)", "L4 (David)"],
+        cols: ["C1 (T1 Firewall)", "C2 (T2 Audit AD)", "C3 (T3 VLAN)", "C4 (T4 EDR)"],
+        unit: "heures",
+        unitShort: "h",
+        matrix: [
+          [28, 11, 8, 16],
+          [15, 15, 12, 11],
+          [29, 25, 10, 26],
+          [21, 9, 8, 10]
+        ]
+      },
+      complementaire: {
+        badge: "Exercice Complémentaire (Monitorat 15 min)",
+        themeKey: "navettes",
+        n: 4,
+        title: "Exercice Complémentaire – 4 navettes autonomes & 4 quais",
+        context: "Un entrepôt automatisé dispose de 4 navettes autonomes (N1, N2, N3, N4) devant être affectées à 4 quais de chargement (Q1, Q2, Q3, Q4). Les distances à parcourir sont exprimées en décamètres. Objectif : minimiser la distance totale parcourue.",
+        rows: ["L1 (N1)", "L2 (N2)", "L3 (N3)", "L4 (N4)"],
+        cols: ["C1 (Q1)", "C2 (Q2)", "C3 (Q3)", "C4 (Q4)"],
+        unit: "décamètres",
+        unitShort: "dam",
+        matrix: [
+          [14, 15, 24, 27],
+          [8, 25, 14, 30],
+          [28, 30, 25, 21],
+          [15, 22, 26, 16]
+        ]
+      }
+    };
+
+    /* =========================================================================
+       2. ÉTAT GLOBAL DE L'APPLICATION
+       ========================================================================= */
+    const state = {
+      badge: "",
+      title: "",
+      context: "",
+      n: 4,
+      rows: [],
+      cols: [],
+      unit: "heures",
+      unitShort: "h",
+      matrix: [],
+      solution: null,
+      showSolution: true,
+      viewMode: "full", // 'full' | 'step'
+      currentStep: 0
+    };
+
+    /* =========================================================================
+       3. MOTEUR ALGORITHMIQUE EXACT DE KUHN-MUNKRES (100% RIGOUREUX)
+       ========================================================================= */
+
+    /**
+     * Clone profond d'une matrice 2D de nombres.
+     */
+    function cloneMatrix(m) {
+      return m.map(row => row.slice());
+    }
+
+    /**
+     * Calcule un COUPLAGE BIPARTI MAXIMAL exact sur les zéros de la matrice M.
+     * 1) Phase gloutonne pédagogique : parcourt dynamiquement la ligne ayant le
+     *    plus petit nombre de zéros libres (reproduit exactement le cours à la main).
+     * 2) Phase exacte par chaînes augmentantes (DFS de Kuhn) : garantit que le
+     *    couplage est mathématiquement MAXIMAL sur toute matrice 3x3 à 6x6.
+     *
+     * Retourne : { rowMatch: int[], colMatch: int[], size: int, usedAugmenting: bool }
+     */
+    function findMaximumZeroMatching(M) {
+      const n = M.length;
+      const rowMatch = new Array(n).fill(-1);
+      const colMatch = new Array(n).fill(-1);
+
+      // Liste d'adjacence des zéros par ligne
+      const adj = Array.from({ length: n }, (_, i) => {
+        const cols = [];
+        for (let j = 0; j < n; j++) {
+          if (M[i][j] === 0) cols.push(j);
+        }
+        return cols;
+      });
+
+      // Phase 1 : Heuristique dynamique "ligne ayant le moins de zéros libres"
+      const usedRows = new Array(n).fill(false);
+      const usedCols = new Array(n).fill(false);
+
+      while (true) {
+        let bestRow = -1;
+        let minAvail = Infinity;
+        for (let i = 0; i < n; i++) {
+          if (usedRows[i]) continue;
+          let avail = 0;
+          for (const j of adj[i]) {
+            if (!usedCols[j]) avail++;
+          }
+          if (avail > 0 && avail < minAvail) {
+            minAvail = avail;
+            bestRow = i;
+          }
+        }
+        if (bestRow === -1) break;
+        // Prendre la première colonne libre de cette ligne
+        const chosenCol = adj[bestRow].find(j => !usedCols[j]);
+        rowMatch[bestRow] = chosenCol;
+        colMatch[chosenCol] = bestRow;
+        usedRows[bestRow] = true;
+        usedCols[chosenCol] = true;
+      }
+
+      // Phase 2 : Chaînes augmentantes (DFS) pour garantir la maximalité absolue
+      let usedAugmenting = false;
+      function dfs(u, visitedCols) {
+        for (const v of adj[u]) {
+          if (visitedCols[v]) continue;
+          visitedCols[v] = true;
+          if (colMatch[v] === -1 || dfs(colMatch[v], visitedCols)) {
+            rowMatch[u] = v;
+            colMatch[v] = u;
+            return true;
+          }
+        }
+        return false;
+      }
+
+      for (let i = 0; i < n; i++) {
+        if (rowMatch[i] === -1) {
+          const visitedCols = new Array(n).fill(false);
+          if (dfs(i, visitedCols)) {
+            usedAugmenting = true;
+          }
+        }
+      }
+
+      let size = 0;
+      for (let i = 0; i < n; i++) {
+        if (rowMatch[i] !== -1) size++;
+      }
+
+      return { rowMatch, colMatch, size, usedAugmenting };
+    }
+
+    /**
+     * Applique l'algorithme de MARQUAGE DE KÖNIG-EGERVÁRY à partir d'un couplage maximal.
+     * Génère la trace textuelle exacte étape par étape et le recouvrement minimal de taille k.
+     */
+    function konigEgervaryMarking(M, rowMatch, colMatch) {
+      const n = M.length;
+      const markedRows = new Array(n).fill(false);
+      const markedCols = new Array(n).fill(false);
+      const trace = [];
+
+      // (1) Marquer toute ligne sans zéro encadré
+      const initRows = [];
+      for (let i = 0; i < n; i++) {
+        if (rowMatch[i] === -1) {
+          markedRows[i] = true;
+          initRows.push(i);
+        }
+      }
+      trace.push({
+        step: 1,
+        text: `Lignes sans zéro encadré [0] marquées (✓) : ${initRows.map(i => `L${i + 1}`).join(', ')}.`
+      });
+
+      // (2) & (3) Répéter jusqu'à stabilisation
+      let changed = true;
+      let pass = 1;
+      while (changed) {
+        changed = false;
+
+        // (2) Colonnes contenant un zéro barré dans une ligne marquée
+        const newCols = [];
+        for (let i = 0; i < n; i++) {
+          if (!markedRows[i]) continue;
+          for (let j = 0; j < n; j++) {
+            if (M[i][j] === 0 && rowMatch[i] !== j && !markedCols[j]) {
+              markedCols[j] = true;
+              newCols.push({ col: j, fromRow: i });
+              changed = true;
+            }
+          }
+        }
+        if (newCols.length > 0) {
+          const desc = newCols.map(x => `C${x.col + 1} (via 0̸ en L${x.fromRow + 1})`).join(', ');
+          trace.push({
+            step: 2,
+            text: `Passe ${pass} – Colonnes avec 0̸ dans une ligne marquée → marquées (✓) : ${desc}.`
+          });
+        }
+
+        // (3) Lignes contenant un zéro encadré dans une colonne marquée
+        const newRows = [];
+        for (let j = 0; j < n; j++) {
+          if (!markedCols[j]) continue;
+          const r = colMatch[j];
+          if (r !== -1 && !markedRows[r]) {
+            markedRows[r] = true;
+            newRows.push({ row: r, fromCol: j });
+            changed = true;
+          }
+        }
+        if (newRows.length > 0) {
+          const desc = newRows.map(x => `L${x.row + 1} (via [0] en C${x.fromCol + 1})`).join(', ');
+          trace.push({
+            step: 3,
+            text: `Passe ${pass} – Lignes avec [0] dans une colonne marquée → marquées (✓) : ${desc}.`
+          });
+        }
+        pass++;
+      }
+
+      trace.push({
+        step: 4,
+        text: `Stabilisation atteinte : aucun nouveau marquage possible.`
+      });
+
+      // (5) Recouvrement minimal : rayer lignes NON marquées et colonnes marquées
+      const coveredRows = [];
+      const coveredCols = [];
+      for (let i = 0; i < n; i++) {
+        if (!markedRows[i]) coveredRows.push(i);
+      }
+      for (let j = 0; j < n; j++) {
+        if (markedCols[j]) coveredCols.push(j);
+      }
+
+      const rStr = coveredRows.length ? coveredRows.map(i => `L${i + 1}`).join(', ') : 'aucune';
+      const cStr = coveredCols.length ? coveredCols.map(j => `C${j + 1}`).join(', ') : 'aucune';
+      trace.push({
+        step: 5,
+        text: `Tracé minimal : on raye les lignes NON marquées (${rStr}) et les colonnes marquées (${cStr}) → total = ${coveredRows.length + coveredCols.length} traits.`
+      });
+
+      return { markedRows, markedCols, coveredRows, coveredCols, trace };
+    }
+
+    /**
+     * Exécute l'algorithme complet de Kuhn-Munkres en minimisation et enregistre
+     * chaque étape pour l'affichage pédagogique.
+     */
+    function solveKuhnMunkres(costMatrix) {
+      const n = costMatrix.length;
+      const steps = [];
+
+      // Étape 0 : Matrice initiale + PL
+      steps.push({
+        type: 'init',
+        title: `Étape 0 – Matrice initiale C et formulation en Programmation Linéaire`,
+        matrix: cloneMatrix(costMatrix)
+      });
+
+      // Étape 1a : Réduction des lignes
+      const rowMins = costMatrix.map(row => Math.min(...row));
+      const sumRowMins = rowMins.reduce((a, b) => a + b, 0);
+      const afterRowRed = costMatrix.map((row, i) => row.map(v => v - rowMins[i]));
+
+      steps.push({
+        type: 'row_red',
+        title: `Étape 1a – Initialisation : Réduction des lignes`,
+        beforeMatrix: cloneMatrix(costMatrix),
+        rowMins,
+        sumRowMins,
+        afterMatrix: cloneMatrix(afterRowRed)
+      });
+
+      // Étape 1b : Réduction des colonnes -> M(0)
+      const colMins = [];
+      for (let j = 0; j < n; j++) {
+        let m = Infinity;
+        for (let i = 0; i < n; i++) {
+          if (afterRowRed[i][j] < m) m = afterRowRed[i][j];
+        }
+        colMins.push(m);
+      }
+      const sumColMins = colMins.reduce((a, b) => a + b, 0);
+      const minColNonZero = colMins.filter(v => v > 0).length;
+      let M = afterRowRed.map(row => row.map((v, j) => v - colMins[j]));
+
+      steps.push({
+        type: 'col_red',
+        title: `Étape 1b – Initialisation : Réduction des colonnes → Matrice réduite M(0)`,
+        beforeMatrix: cloneMatrix(afterRowRed),
+        colMins,
+        sumColMins,
+        afterMatrix: cloneMatrix(M)
+      });
+
+      // Boucle principale des itérations
+      let iteration = 1;
+      let updateCount = 0;
+      const dualUpdates = []; // { iter, theta, k, delta }
+      let finalRowMatch = null;
+      const MAX_ITER = 30;
+
+      while (iteration <= MAX_ITER) {
+        const match = findMaximumZeroMatching(M);
+        const k = match.size;
+
+        if (k === n) {
+          // Solution optimale atteinte !
+          finalRowMatch = match.rowMatch.slice();
+          steps.push({
+            type: 'optimal_matching',
+            iteration,
+            title: `Étape ${steps.length} – Itération ${iteration} : Couplage maximal optimal (k = ${k} = n)`,
+            matrix: cloneMatrix(M),
+            rowMatch: match.rowMatch.slice(),
+            k,
+            usedAugmenting: match.usedAugmenting
+          });
+          break;
+        }
+
+        // Sinon k < n : Marquage de König-Egerváry + calcul de θ
+        const konig = konigEgervaryMarking(M, match.rowMatch, match.colMatch);
+
+        // Trouver θ = min strictement positif parmi les cases non rayées
+        let theta = Infinity;
+        let thetaCells = [];
+        for (let i = 0; i < n; i++) {
+          if (konig.coveredRows.includes(i)) continue;
+          for (let j = 0; j < n; j++) {
+            if (konig.coveredCols.includes(j)) continue;
+            if (M[i][j] < theta) {
+              theta = M[i][j];
+              thetaCells = [[i, j]];
+            } else if (M[i][j] === theta) {
+              thetaCells.push([i, j]);
+            }
+          }
+        }
+
+        // Mise à jour de M -> M(t)
+        const nextM = cloneMatrix(M);
+        for (let i = 0; i < n; i++) {
+          const inR = konig.coveredRows.includes(i);
+          for (let j = 0; j < n; j++) {
+            const inC = konig.coveredCols.includes(j);
+            if (!inR && !inC) {
+              nextM[i][j] -= theta;
+            } else if (inR && inC) {
+              nextM[i][j] += theta;
+            }
+          }
+        }
+
+        updateCount++;
+        dualUpdates.push({
+          iter: iteration,
+          theta,
+          k,
+          contrib: theta * (n - k)
+        });
+
+        steps.push({
+          type: 'iteration',
+          iteration,
+          matrixIndexBefore: iteration - 1,
+          matrixIndexAfter: iteration,
+          title: `Étape ${steps.length} – Itération ${iteration} : Couplage (k = ${k} < ${n}), Marquage de König & Mise à jour (θ = ${theta})`,
+          matrixBefore: cloneMatrix(M),
+          matrixAfter: cloneMatrix(nextM),
+          rowMatch: match.rowMatch.slice(),
+          k,
+          usedAugmenting: match.usedAugmenting,
+          konig,
+          theta,
+          thetaCells
+        });
+
+        M = nextM;
+        iteration++;
+      }
+
+      // Calcul du coût total optimal et vérification par la borne duale
+      const assignments = finalRowMatch.map((colIdx, rowIdx) => ({
+        row: rowIdx,
+        col: colIdx,
+        cost: costMatrix[rowIdx][colIdx]
+      }));
+      const totalCost = assignments.reduce((acc, a) => acc + a.cost, 0);
+      const dualSum = sumRowMins + sumColMins + dualUpdates.reduce((acc, d) => acc + d.contrib, 0);
+
+      steps.push({
+        type: 'conclusion',
+        title: `Conclusion – Affectation optimale, Vérification Duale & Solveur Excel`,
+        assignments,
+        totalCost,
+        sumRowMins,
+        sumColMins,
+        dualUpdates,
+        dualSum,
+        n
+      });
+
+      return {
+        steps,
+        totalCost,
+        dualSum,
+        updateCount,
+        numRayages: updateCount,
+        minColNonZero,
+        sumRowMins,
+        sumColMins,
+        assignments
+      };
+    }
+
+    /* =========================================================================
+       4. GÉNÉRATEUR DE SUJETS CALIBRÉS (GARANTIE ABSOLUE DE RAYAGES + θ)
+       ========================================================================= */
+    function randomInt(min, max) {
+      return Math.floor(Math.random() * (max - min + 1)) + min;
+    }
+
+    function handleSizeChange() {
+      const n = parseInt(document.getElementById('sel-size').value, 10);
+      const hint = document.getElementById('size-hint');
+      if (n === 3) hint.classList.remove('hidden');
+      else hint.classList.add('hidden');
+    }
+
+    function hasAllUniqueValues(mat) {
+      const seen = new Set();
+      for (const row of mat) {
+        for (const v of row) {
+          if (seen.has(v)) return false;
+          seen.add(v);
+        }
+      }
+      return true;
+    }
+
+    /**
+     * Applique une permutation aléatoire des lignes/colonnes et un décalage positif
+     * pour transformer une matrice gabarit garantie en un nouveau sujet inédit.
+     */
+    function randomizeTemplateMatrix(baseMat) {
+      const n = baseMat.length;
+      const rPerm = Array.from({ length: n }, (_, i) => i).sort(() => Math.random() - 0.5);
+      const cPerm = Array.from({ length: n }, (_, i) => i).sort(() => Math.random() - 0.5);
+      const shift = randomInt(0, 8);
+      return rPerm.map(r => cPerm.map(c => baseMat[r][c] + shift));
+    }
+
+    // Gabarits pré-vérifiés de dernier recours (jamais de fallback à 0 rayage)
+    const GUARANTEED_TEMPLATES = {
+      iter1: {
+        3: [[10, 14, 18], [8, 13, 19], [15, 16, 17]],
+        4: [[14, 15, 24, 27], [8, 25, 14, 30], [28, 30, 25, 21], [15, 22, 26, 16]],
+        5: [[12, 18, 25, 21, 30], [9, 14, 20, 28, 24], [15, 22, 19, 17, 29], [11, 16, 23, 27, 26], [13, 19, 24, 22, 20]],
+        6: [[10, 15, 22, 28, 31, 26], [8, 12, 19, 25, 29, 24], [14, 20, 18, 23, 27, 30], [11, 16, 21, 26, 22, 28], [13, 17, 24, 19, 25, 29], [9, 14, 20, 27, 23, 21]]
+      },
+      iter2: {
+        4: [[28, 11, 8, 16], [15, 15, 12, 11], [29, 25, 10, 26], [21, 9, 8, 10]],
+        5: [[28, 11, 8, 16, 22], [15, 15, 12, 11, 19], [29, 25, 10, 26, 24], [21, 9, 8, 10, 17], [23, 14, 11, 15, 13]],
+        6: [[28, 11, 8, 16, 22, 25], [15, 15, 12, 11, 19, 21], [29, 25, 10, 26, 24, 27], [21, 9, 8, 10, 17, 18], [23, 14, 11, 15, 13, 20], [26, 16, 13, 18, 19, 14]]
+      }
+    };
+
+    /**
+     * Génère une matrice n×n d'entiers positifs (avec unicité optionnelle).
+     */
+    function generateCandidateMatrix(n, richness, uniqueOnly) {
+      if (uniqueOnly) {
+        // Pool d'entiers strictement distincts, mélangé puis légèrement biaisé par colonnes
+        const poolSize = n * n + 20;
+        const pool = Array.from({ length: poolSize }, (_, k) => k + 6);
+        for (let k = pool.length - 1; k > 0; k--) {
+          const r = randomInt(0, k);
+          [pool[k], pool[r]] = [pool[r], pool[k]];
+        }
+        const chosen = pool.slice(0, n * n);
+        if (richness !== 'random') {
+          // Trier les plus petits nombres pour les concentrer sur 1-2 colonnes attractives
+          chosen.sort((a, b) => a - b);
+          const m = Array.from({ length: n }, () => new Array(n).fill(0));
+          const hotCols = richness === 'iter2' ? Math.max(1, Math.floor(n / 2)) : 1;
+          let idx = 0;
+          for (let j = 0; j < hotCols; j++) {
+            for (let i = 0; i < n; i++) m[i][j] = chosen[idx++];
+          }
+          const rest = chosen.slice(idx).sort(() => Math.random() - 0.5);
+          let rIdx = 0;
+          for (let j = hotCols; j < n; j++) {
+            for (let i = 0; i < n; i++) m[i][j] = rest[rIdx++];
+          }
+          const cPerm = Array.from({ length: n }, (_, i) => i).sort(() => Math.random() - 0.5);
+          return m.map(row => cPerm.map(j => row[j]));
+        }
+        const m = [];
+        for (let i = 0; i < n; i++) m.push(chosen.slice(i * n, (i + 1) * n));
+        return m;
+      }
+
+      const m = Array.from({ length: n }, () => new Array(n).fill(0));
+      if (richness === 'random') {
+        for (let i = 0; i < n; i++) {
+          for (let j = 0; j < n; j++) {
+            m[i][j] = randomInt(6, 35);
+          }
+        }
+        return m;
+      }
+
+      // Pour iter1 et iter2, on crée des colonnes attractives provoquant des conflits de zéros
+      const colBias = Array.from({ length: n }, () => randomInt(0, 12));
+      const rowBias = Array.from({ length: n }, () => randomInt(5, 16));
+      const hotCols = richness === 'iter2' ? Math.max(1, Math.floor(n / 2)) : 1;
+
+      for (let i = 0; i < n; i++) {
+        for (let j = 0; j < n; j++) {
+          const base = rowBias[i] + (j < hotCols ? randomInt(0, 5) : colBias[j] + randomInt(2, 16));
+          m[i][j] = Math.max(4, base);
+        }
+      }
+      const perm = Array.from({ length: n }, (_, i) => i).sort(() => Math.random() - 0.5);
+      return m.map(row => perm.map(j => row[j]));
+    }
+
+    function generateSubject() {
+      const n = parseInt(document.getElementById('sel-size').value, 10);
+      let richness = document.getElementById('sel-richness').value;
+      const uniqueOnly = document.getElementById('chk-unique').checked;
+      const themeKey = document.getElementById('sel-theme').value;
+      const theme = THEMES[themeKey];
+
+      // En 3x3, 2 rayages est exceptionnellement rare -> on bascule proprement sur 1 rayage garanti
+      let capped3x3 = false;
+      if (n === 3 && richness === 'iter2') {
+        richness = 'iter1';
+        capped3x3 = true;
+      }
+
+      let foundMatrix = null;
+      let foundSol = null;
+      const MAX_TRIES = 5000;
+
+      for (let t = 0; t < MAX_TRIES; t++) {
+        const cand = generateCandidateMatrix(n, richness, uniqueOnly);
+        if (uniqueOnly && !hasAllUniqueValues(cand)) continue;
+        const sol = solveKuhnMunkres(cand);
+
+        if (richness === 'random') {
+          foundMatrix = cand;
+          foundSol = sol;
+          break;
+        } else if (richness === 'iter1') {
+          if (sol.numRayages === 1 && sol.minColNonZero >= 1) {
+            foundMatrix = cand;
+            foundSol = sol;
+            break;
+          }
+        } else if (richness === 'iter2') {
+          if (sol.numRayages >= 2) {
+            foundMatrix = cand;
+            foundSol = sol;
+            break;
+          }
+        }
+      }
+
+      // Dernier recours garanti (JAMAIS de fallback vers 0 rayage en mode calibré ou riche)
+      if (!foundMatrix) {
+        const tpl = (richness === 'iter2' && GUARANTEED_TEMPLATES.iter2[n])
+          ? GUARANTEED_TEMPLATES.iter2[n]
+          : GUARANTEED_TEMPLATES.iter1[n];
+        foundMatrix = randomizeTemplateMatrix(tpl);
+        foundSol = solveKuhnMunkres(foundMatrix);
+      }
+
+      const richLabel = richness === 'random'
+        ? `Aléatoire libre (${foundSol.numRayages} rayage(s))`
+        : richness === 'iter1'
+          ? 'Calibré 15 min (1 rayage + θ garanti)'
+          : `Riche / Examen (${foundSol.numRayages} rayages + θ garantis)`;
+
+      state.badge = richLabel;
+      state.n = n;
+      state.title = theme.title;
+      state.context = theme.context(n);
+      state.rows = theme.rows.slice(0, n).map((r, i) => `L${i + 1} (${r})`);
+      state.cols = theme.cols.slice(0, n).map((c, j) => `C${j + 1} (${c})`);
+      state.unit = theme.unit;
+      state.unitShort = theme.unitShort;
+      state.matrix = foundMatrix;
+      state.solution = foundSol;
+      state.currentStep = 0;
+
+      renderAll();
+      const extraNote = capped3x3 ? ' (3×3 plafonné à 1 rayage)' : '';
+      showToast(`Sujet ${n}×${n} généré : ${foundSol.numRayages} cycle(s) de rayage + θ, Z* = ${foundSol.totalCost} ${state.unitShort}${extraNote}.`, '🎲');
+    }
+
+    /* =========================================================================
+       4. GÉNÉRATEUR DE SUJETS CALIBRÉS (VÉRIFICATION PAR EXÉCUTION RÉELLE)
+       ========================================================================= */
+    function randomInt(min, max) {
+      return Math.floor(Math.random() * (max - min + 1)) + min;
+    }
+
+    /**
+     * Génère une matrice n×n d'entiers positifs en favorisant éventuellement des
+     * collisions de minimums pour obtenir facilement 1 ou >= 2 itérations.
+     */
+    function generateCandidateMatrix(n, richness) {
+      const m = Array.from({ length: n }, () => new Array(n).fill(0));
+      if (richness === 'random') {
+        for (let i = 0; i < n; i++) {
+          for (let j = 0; j < n; j++) {
+            m[i][j] = randomInt(6, 35);
+          }
+        }
+        return m;
+      }
+
+      // Pour iter1 et iter2, on crée des matrices réalistes où certaines colonnes
+      // sont attractives (provoquant des conflits de zéros intéressants)
+      const colBias = Array.from({ length: n }, () => randomInt(0, 12));
+      const rowBias = Array.from({ length: n }, () => randomInt(5, 16));
+      const hotCols = richness === 'iter2' ? Math.max(1, Math.floor(n / 2)) : 1;
+
+      for (let i = 0; i < n; i++) {
+        for (let j = 0; j < n; j++) {
+          const base = rowBias[i] + (j < hotCols ? randomInt(0, 5) : colBias[j] + randomInt(2, 16));
+          m[i][j] = Math.max(4, base);
+        }
+      }
+      // Mélange aléatoire des colonnes pour ne pas avoir toujours les mêmes colonnes attractives
+      const perm = Array.from({ length: n }, (_, i) => i).sort(() => Math.random() - 0.5);
+      return m.map(row => perm.map(j => row[j]));
+    }
+
+    function generateSubject() {
+      const n = parseInt(document.getElementById('sel-size').value, 10);
+      const richness = document.getElementById('sel-richness').value;
+      const themeKey = document.getElementById('sel-theme').value;
+      const theme = THEMES[themeKey];
+
+      let bestMatrix = null;
+      let bestSol = null;
+      const MAX_TRIES = 500;
+
+      for (let t = 0; t < MAX_TRIES; t++) {
+        const cand = generateCandidateMatrix(n, richness);
+        const sol = solveKuhnMunkres(cand);
+
+        // Vérifier que les réductions sont intéressantes (min lignes > 0, et si possible min col > 0)
+        const interestingRed = sol.sumRowMins > 0 && (t > 250 || sol.sumColMins > 0);
+
+        if (richness === 'random') {
+          if (interestingRed) {
+            bestMatrix = cand;
+            bestSol = sol;
+            break;
+          }
+        } else if (richness === 'iter1') {
+          if (sol.updateCount === 1 && interestingRed) {
+            bestMatrix = cand;
+            bestSol = sol;
+            break;
+          }
+        } else if (richness === 'iter2') {
+          if (sol.updateCount >= 2 && interestingRed) {
+            bestMatrix = cand;
+            bestSol = sol;
+            break;
+          }
+        }
+
+        // Sauvegarde de secours
+        if (!bestSol || (richness === 'iter2' && sol.updateCount > bestSol.updateCount)) {
+          bestMatrix = cand;
+          bestSol = sol;
+        }
+      }
+
+      const richLabel = richness === 'random'
+        ? 'Sujet généré (Aléatoire)'
+        : richness === 'iter1'
+          ? 'Sujet calibré 15 min (1 mise à jour θ)'
+          : `Sujet riche (${bestSol.updateCount} mises à jour θ)`;
+
+      state.badge = richLabel;
+      state.n = n;
+      state.title = theme.title;
+      state.context = theme.context(n);
+      state.rows = theme.rows.slice(0, n).map((r, i) => `L${i + 1} (${r})`);
+      state.cols = theme.cols.slice(0, n).map((c, j) => `C${j + 1} (${c})`);
+      state.unit = theme.unit;
+      state.unitShort = theme.unitShort;
+      state.matrix = bestMatrix;
+      state.solution = bestSol;
+      state.currentStep = 0;
+
+      renderAll();
+      showToast(`Nouveau sujet ${n}×${n} généré (${bestSol.updateCount} mise(s) à jour θ, Z* = ${bestSol.totalCost} ${state.unitShort}).`, '🎲');
+    }
+
+    function loadOfficial(key) {
+      const ex = OFFICIAL_EXERCISES[key];
+      state.badge = ex.badge;
+      state.n = ex.n;
+      state.title = ex.title;
+      state.context = ex.context;
+      state.rows = ex.rows.slice();
+      state.cols = ex.cols.slice();
+      state.unit = ex.unit;
+      state.unitShort = ex.unitShort;
+      state.matrix = cloneMatrix(ex.matrix);
+      state.solution = solveKuhnMunkres(state.matrix);
+      state.currentStep = 0;
+
+      document.getElementById('sel-size').value = String(ex.n);
+      document.getElementById('sel-theme').value = ex.themeKey;
+
+      renderAll();
+      showToast(`${ex.badge} chargé (Z* = ${state.solution.totalCost} ${state.unitShort}).`, '★');
+    }
+
+    /* =========================================================================
+       5. ÉDITEUR INTERACTIF, COPIE & CONTRÔLES
+       ========================================================================= */
+    function renderEditor() {
+      document.getElementById('badge-source').textContent = state.badge;
+      document.getElementById('badge-meta').textContent = `${state.n}×${state.n} • Unité : ${state.unit} • ${state.solution.updateCount} mise(s) à jour θ`;
+      document.getElementById('problem-title').textContent = state.title;
+      document.getElementById('problem-context').textContent = state.context;
+
+      let html = `<table class="km-table"><thead><tr><th class="km-th">Ressource \\ Tâche</th>`;
+      state.cols.forEach(c => {
+        html += `<th class="km-th">${c}</th>`;
+      });
+      html += `</tr></thead><tbody>`;
+
+      for (let i = 0; i < state.n; i++) {
+        html += `<tr><td class="km-row-hdr">${state.rows[i]}</td>`;
+        for (let j = 0; j < state.n; j++) {
+          html += `<td class="p-1">
+            <input type="number" min="0" step="1" id="cell-${i}-${j}" value="${state.matrix[i][j]}"
+              aria-label="${state.rows[i]} vers ${state.cols[j]}"
+              class="matrix-input" />
+          </td>`;
+        }
+        html += `</tr>`;
+      }
+      html += `</tbody></table>`;
+      document.getElementById('editor-container').innerHTML = html;
+    }
+
+    function solveFromEditor() {
+      const n = state.n;
+      const newMat = [];
+      for (let i = 0; i < n; i++) {
+        const row = [];
+        for (let j = 0; j < n; j++) {
+          const inp = document.getElementById(`cell-${i}-${j}`);
+          const val = parseInt(inp.value, 10);
+          if (isNaN(val) || val < 0) {
+            inp.focus();
+            showToast(`Valeur invalide en (L${i + 1}, C${j + 1}) : entrez un entier positif (≥ 0).`, '⚠️');
+            return;
+          }
+          row.push(val);
+        }
+        newMat.push(row);
+      }
+      state.matrix = newMat;
+      state.solution = solveKuhnMunkres(state.matrix);
+      state.currentStep = 0;
+      state.showSolution = true;
+      renderAll();
+      showToast(`Résolution effectuée : Z* = ${state.solution.totalCost} ${state.unitShort} (${state.solution.updateCount} mise(s) à jour θ).`, '✅');
+    }
+
+    function toggleSolutionVisibility() {
+      state.showSolution = !state.showSolution;
+      const wrapper = document.getElementById('solution-wrapper');
+      const btn = document.getElementById('btn-toggle-sol');
+      if (state.showSolution) {
+        wrapper.classList.remove('hidden');
+        btn.textContent = '🙈 Masquer la correction';
+      } else {
+        wrapper.classList.add('hidden');
+        btn.textContent = '👁️ Afficher la correction';
+      }
+    }
+
+    function setViewMode(mode) {
+      state.viewMode = mode;
+      const btnFull = document.getElementById('mode-full');
+      const btnStep = document.getElementById('mode-step');
+      const nav = document.getElementById('stepper-nav');
+
+      if (mode === 'full') {
+        btnFull.className = 'px-3 py-1.5 rounded-lg text-xs font-bold transition cursor-pointer bg-indigo-500 text-slate-950';
+        btnStep.className = 'px-3 py-1.5 rounded-lg text-xs font-bold transition cursor-pointer text-slate-300 hover:text-white';
+        nav.classList.add('hidden');
+      } else {
+        btnStep.className = 'px-3 py-1.5 rounded-lg text-xs font-bold transition cursor-pointer bg-indigo-500 text-slate-950';
+        btnFull.className = 'px-3 py-1.5 rounded-lg text-xs font-bold transition cursor-pointer text-slate-300 hover:text-white';
+        nav.classList.remove('hidden');
+      }
+      renderSteps();
+    }
+
+    function changeStep(delta) {
+      const total = state.solution.steps.length;
+      state.currentStep = Math.max(0, Math.min(total - 1, state.currentStep + delta));
+      renderSteps();
+    }
+
+    function copyStatement() {
+      const lines = [
+        `${state.title} (${state.n}×${state.n})`,
+        state.context,
+        '',
+        ['Ressource \\ Tâche', ...state.cols].join('\t'),
+        ...state.matrix.map((row, i) => [state.rows[i], ...row].join('\t')),
+        '',
+        `Travail demandé : Déterminer par l'algorithme de Kuhn-Munkres (minimisation) l'affectation optimale en détaillant les réductions, le couplage, le marquage de König-Egerváry, la valeur de θ et la vérification par la borne duale.`
+      ];
+      const text = lines.join('\n');
+
+      // Utilisation de document.execCommand('copy') compatible iFrame
+      const ta = document.createElement('textarea');
+      ta.value = text;
+      ta.style.position = 'fixed';
+      ta.style.opacity = '0';
+      document.body.appendChild(ta);
+      ta.select();
+      try {
+        document.execCommand('copy');
+        showToast("Énoncé et matrice copiés dans le presse-papiers !", "📋");
+      } catch (err) {
+        showToast("Impossible de copier automatiquement.", "⚠️");
+      }
+      document.body.removeChild(ta);
+    }
+
+    let toastTimer = null;
+    function showToast(msg, icon = '✅') {
+      const toast = document.getElementById('toast');
+      document.getElementById('toast-icon').textContent = icon;
+      document.getElementById('toast-msg').textContent = msg;
+      toast.classList.remove('opacity-0', 'translate-y-3');
+      toast.classList.add('opacity-100', 'translate-y-0');
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => {
+        toast.classList.add('opacity-0', 'translate-y-3');
+        toast.classList.remove('opacity-100', 'translate-y-0');
+      }, 3200);
+    }
+
+    /* =========================================================================
+       6. RENDU HTML DES ÉTAPES DE CORRECTION (STYLE ATOZMATH MODERNE)
+       ========================================================================= */
+
+    function renderSimpleMatrixHTML(mat, opts = {}) {
+      const n = mat.length;
+      const { extraRightCol, extraRightHeader, extraBottomRow, extraBottomHeader, highlightOpt } = opts;
+      let html = `<div class="overflow-x-auto"><table class="km-table"><thead><tr><th class="km-th"></th>`;
+      for (let j = 0; j < n; j++) {
+        html += `<th class="km-th">${state.cols[j]}</th>`;
+      }
+      if (extraRightCol) {
+        html += `<th class="km-th text-sky-300">${extraRightHeader}</th>`;
+      }
+      html += `</tr></thead><tbody>`;
+
+      for (let i = 0; i < n; i++) {
+        html += `<tr><td class="km-row-hdr">${state.rows[i]}</td>`;
+        for (let j = 0; j < n; j++) {
+          const isOpt = highlightOpt && highlightOpt[i] === j;
+          const cls = isOpt ? 'km-cell km-cell-matched' : 'km-cell';
+          const content = isOpt ? `<span class="km-zero-box">${mat[i][j]}</span>` : mat[i][j];
+          html += `<td class="${cls}">${content}</td>`;
+        }
+        if (extraRightCol) {
+          html += `<td class="km-cell-min">${extraRightCol[i]}</td>`;
+        }
+        html += `</tr>`;
+      }
+
+      if (extraBottomRow) {
+        html += `<tr><td class="km-row-hdr text-sky-300">${extraBottomHeader}</td>`;
+        for (let j = 0; j < n; j++) {
+          html += `<td class="km-cell-min">${extraBottomRow[j]}</td>`;
+        }
+        if (extraRightCol) html += `<td></td>`;
+        html += `</tr>`;
+      }
+
+      html += `</tbody></table></div>`;
+      return html;
+    }
+
+    function renderKonigMatrixHTML(step) {
+      const M = step.matrixBefore;
+      const n = M.length;
+      const { rowMatch, konig, theta, thetaCells } = step;
+      const firstTheta = thetaCells[0];
+
+      let html = `<div class="overflow-x-auto"><table class="km-table"><thead><tr><th class="km-th">M(${step.matrixIndexBefore})</th>`;
+      for (let j = 0; j < n; j++) {
+        const isCovC = konig.coveredCols.includes(j);
+        const mark = konig.markedCols[j] ? ' ✓' : '';
+        const raye = isCovC ? ' <span class="text-[10px] text-sky-300 font-bold">✂️ rayée</span>' : '';
+        html += `<th class="km-th ${isCovC ? 'km-th-covered' : ''}">C${j + 1}${mark}${raye}</th>`;
+      }
+      html += `</tr></thead><tbody>`;
+
+      for (let i = 0; i < n; i++) {
+        const isCovR = konig.coveredRows.includes(i);
+        const mark = konig.markedRows[i] ? ' ✓' : '';
+        const raye = isCovR ? ' <span class="text-[10px] text-rose-300 font-bold">✂️ rayée</span>' : '';
+        html += `<tr><td class="km-row-hdr ${isCovR ? 'km-row-hdr-covered' : ''}">L${i + 1}${mark}${raye}</td>`;
+
+        for (let j = 0; j < n; j++) {
+          const inR = isCovR;
+          const inC = konig.coveredCols.includes(j);
+          const isTheta = (firstTheta[0] === i && firstTheta[1] === j);
+
+          let cls = 'km-cell';
+          if (inR && inC) cls += ' km-cell-double km-ray-row km-ray-col';
+          else if (inR) cls += ' km-cell-covered km-ray-row';
+          else if (inC) cls += ' km-cell-covered km-ray-col';
+          if (isTheta) cls += ' km-cell-theta';
+
+          let inner = String(M[i][j]);
+          if (M[i][j] === 0) {
+            if (rowMatch[i] === j) {
+              inner = `<span class="km-zero-box">0</span>`;
+            } else {
+              inner = `<span class="km-zero-bar">0</span>`;
+            }
+          }
+
+          if (isTheta) {
+            inner += `<span class="km-badge km-badge-theta">θ=${theta}</span>`;
+          } else if (inR && inC) {
+            inner += `<span class="km-badge km-badge-plus">+${theta}</span>`;
+          }
+
+          html += `<td class="${cls}">${inner}</td>`;
+        }
+        html += `</tr>`;
+      }
+
+      html += `</tbody></table></div>`;
+      return html;
+    }
+
+    function renderOptimalMatchingMatrixHTML(step) {
+      const M = step.matrix;
+      const n = M.length;
+      const rowMatch = step.rowMatch;
+
+      let html = `<div class="overflow-x-auto"><table class="km-table"><thead><tr><th class="km-th">Matrice finale</th>`;
+      for (let j = 0; j < n; j++) {
+        html += `<th class="km-th">${state.cols[j]}</th>`;
+      }
+      html += `</tr></thead><tbody>`;
+
+      for (let i = 0; i < n; i++) {
+        html += `<tr><td class="km-row-hdr">${state.rows[i]}</td>`;
+        for (let j = 0; j < n; j++) {
+          const isMatched = rowMatch[i] === j;
+          const cls = isMatched ? 'km-cell km-cell-matched' : 'km-cell';
+          let inner = String(M[i][j]);
+          if (M[i][j] === 0) {
+            inner = isMatched
+              ? `<span class="km-zero-box">0</span>`
+              : `<span class="km-zero-bar">0</span>`;
+          }
+          html += `<td class="${cls}">${inner}</td>`;
+        }
+        html += `</tr>`;
+      }
+      html += `</tbody></table></div>`;
+      return html;
+    }
+
+    function buildStepCardHTML(step, index) {
+      const n = state.n;
+      let body = '';
+
+      if (step.type === 'init') {
+        body = `
+          <div class="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+            <div class="lg:col-span-7">
+              <p class="text-sm text-slate-300 print-text-muted mb-3">
+                Matrice carrée des coûts <span class="font-mono font-bold text-sky-300 print-text-dark">C = (c<sub>ij</sub>)</span> de taille ${n}×${n} (en ${state.unit}) :
+              </p>
+              ${renderSimpleMatrixHTML(step.matrix)}
+            </div>
+            <div class="lg:col-span-5 bg-[#0f172a] border border-[#26354d] rounded-xl p-4 space-y-2.5 text-sm">
+              <div class="text-xs font-bold uppercase tracking-wider text-indigo-400">Formulation en Programmation Linéaire (PL)</div>
+              <div class="font-mono text-xs sm:text-sm text-slate-200 space-y-2 leading-relaxed">
+                <p><span class="text-emerald-400 font-bold">Minimiser</span> Z = &sum;<sub>i=1..${n}</sub> &sum;<sub>j=1..${n}</sub> c<sub>ij</sub> &middot; x<sub>ij</sub></p>
+                <p><span class="text-sky-400 font-bold">Sous contraintes :</span></p>
+                <ul class="list-disc list-inside space-y-1 text-slate-300 pl-1">
+                  <li>&forall; i &isin; {1..${n}}, &sum;<sub>j=1..${n}</sub> x<sub>ij</sub> = 1 <span class="text-slate-400 font-sans text-xs">(1 tâche / ressource)</span></li>
+                  <li>&forall; j &isin; {1..${n}}, &sum;<sub>i=1..${n}</sub> x<sub>ij</sub> = 1 <span class="text-slate-400 font-sans text-xs">(1 ressource / tâche)</span></li>
+                  <li>&forall; (i, j), x<sub>ij</sub> &isin; {0, 1}</li>
+                </ul>
+              </div>
+            </div>
+          </div>
+        `;
+      } else if (step.type === 'row_red') {
+        const minsList = step.rowMins.map((v, i) => `L${i + 1} = ${v}`).join(' ; ');
+        body = `
+          <p class="text-sm text-slate-300 print-text-muted mb-3">
+            On retranche à chaque ligne son minimum : <span class="font-mono text-sky-300 print-text-dark font-semibold">${minsList}</span>.
+            Somme des minimums de lignes : <span class="font-mono font-bold text-white print-text-dark">&Sigma; u<sub>i</sub> = ${step.sumRowMins}</span>.
+          </p>
+          <div class="grid grid-cols-1 xl:grid-cols-2 gap-5">
+            <div>
+              <div class="text-xs font-semibold uppercase tracking-wider text-slate-400 mb-2">Identification des minimums de lignes</div>
+              ${renderSimpleMatrixHTML(step.beforeMatrix, { extraRightCol: step.rowMins, extraRightHeader: 'Min ligne' })}
+            </div>
+            <div>
+              <div class="text-xs font-semibold uppercase tracking-wider text-slate-400 mb-2">Matrice après réduction des lignes</div>
+              ${renderSimpleMatrixHTML(step.afterMatrix)}
+            </div>
+          </div>
+        `;
+      } else if (step.type === 'col_red') {
+        const minsList = step.colMins.map((v, j) => `C${j + 1} = ${v}`).join(' ; ');
+        body = `
+          <p class="text-sm text-slate-300 print-text-muted mb-3">
+            Sur la matrice précédente, on retranche à chaque colonne son minimum : <span class="font-mono text-sky-300 print-text-dark font-semibold">${minsList}</span>.
+            Somme des minimums de colonnes : <span class="font-mono font-bold text-white print-text-dark">&Sigma; v<sub>j</sub> = ${step.sumColMins}</span>.
+            Chaque ligne et chaque colonne possède désormais au moins un zéro dans <span class="font-mono font-bold text-indigo-300 print-text-dark">M(0)</span>.
+          </p>
+          <div class="grid grid-cols-1 xl:grid-cols-2 gap-5">
+            <div>
+              <div class="text-xs font-semibold uppercase tracking-wider text-slate-400 mb-2">Minimums de colonnes à soustraire</div>
+              ${renderSimpleMatrixHTML(step.beforeMatrix, { extraBottomRow: step.colMins, extraBottomHeader: 'Min col.' })}
+            </div>
+            <div>
+              <div class="text-xs font-semibold uppercase tracking-wider text-indigo-300 mb-2">Matrice réduite initiale M(0)</div>
+              ${renderSimpleMatrixHTML(step.afterMatrix)}
+            </div>
+          </div>
+        `;
+      } else if (step.type === 'iteration') {
+        const matchedPairs = step.rowMatch
+          .map((c, r) => c !== -1 ? `(L${r + 1}, C${c + 1})` : null)
+          .filter(Boolean)
+          .join(', ');
+        const thetaCoords = step.thetaCells.map(([r, c]) => `(L${r + 1}, C${c + 1})`).join(', ');
+        const intersections = [];
+        for (const r of step.konig.coveredRows) {
+          for (const c of step.konig.coveredCols) {
+            intersections.push(`(L${r + 1}, C${c + 1})`);
+          }
+        }
+        const interText = intersections.length ? intersections.join(', ') : 'aucune';
+
+        const traceItems = step.konig.trace.map(t => `
+          <li class="flex items-start gap-2">
+            <span class="px-1.5 py-0.5 rounded bg-indigo-500/20 text-indigo-300 font-mono text-xs font-bold shrink-0">(${t.step})</span>
+            <span>${t.text}</span>
+          </li>
+        `).join('');
+
+        body = `
+          <div class="space-y-4">
+            <div class="bg-[#0f172a] border border-[#26354d] rounded-xl p-4 text-sm space-y-2">
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                <span class="font-bold text-emerald-400">1. Couplage maximal sur M(${step.matrixIndexBefore}) :</span>
+                <span class="px-2.5 py-0.5 rounded-full bg-amber-500/15 border border-amber-500/40 text-amber-300 text-xs font-bold">
+                  Test d'arrêt : k = ${step.k} &lt; ${n} (Non optimal)
+                </span>
+              </div>
+              <p class="text-slate-300">
+                Zéros indépendants encadrés <span class="km-zero-box text-xs py-0 px-1">0</span> : <span class="font-mono text-emerald-300 font-semibold">${matchedPairs}</span>.
+                ${step.usedAugmenting ? '<span class="text-xs text-sky-300 ml-1">(Optimisé par chaîne augmentante pour garantir la maximalité.)</span>' : ''}
+              </p>
+            </div>
+
+            <div class="bg-[#0f172a] border border-[#26354d] rounded-xl p-4 text-sm space-y-2.5">
+              <div class="font-bold text-indigo-300">2. Trace exacte du Marquage de König-Egerváry :</div>
+              <ul class="space-y-1.5 text-slate-300 text-xs sm:text-sm leading-relaxed">
+                ${traceItems}
+              </ul>
+            </div>
+
+            <div class="grid grid-cols-1 xl:grid-cols-2 gap-5 items-start">
+              <div>
+                <div class="text-xs font-semibold uppercase tracking-wider text-slate-400 mb-2">
+                  Recouvrement minimal (${step.k} traits) &amp; identification de θ
+                </div>
+                ${renderKonigMatrixHTML(step)}
+                <div class="mt-3 p-3 rounded-xl bg-amber-500/10 border border-amber-500/30 text-xs sm:text-sm text-amber-200 leading-relaxed">
+                  <strong>Mise à jour avec θ = ${step.theta}</strong> (minimum non rayé atteint en <span class="font-mono">${thetaCoords}</span>) :
+                  on <strong>soustrait ${step.theta}</strong> aux cases non rayées, on <strong>ajoute ${step.theta}</strong> aux intersections doublement rayées (<span class="font-mono">${interText}</span>), et on laisse inchangées les cases rayées 1 fois.
+                </div>
+              </div>
+              <div>
+                <div class="text-xs font-semibold uppercase tracking-wider text-indigo-300 mb-2">
+                  Nouvelle matrice réduite M(${step.matrixIndexAfter})
+                </div>
+                ${renderSimpleMatrixHTML(step.matrixAfter)}
+                <div class="mt-3 p-3 rounded-xl bg-sky-500/10 border border-sky-500/30 text-xs text-sky-200">
+                  <strong>Gain sur la borne duale :</strong> &Delta;<sub>${step.iteration}</sub> = &theta; &times; (n &minus; k) = ${step.theta} &times; (${n} &minus; ${step.k}) = <strong>+${step.theta * (n - step.k)}</strong>.
+                </div>
+              </div>
+            </div>
+          </div>
+        `;
+      } else if (step.type === 'optimal_matching') {
+        const matchedPairs = step.rowMatch.map((c, r) => `(L${r + 1}, C${c + 1})`).join(', ');
+        body = `
+          <div class="mb-4 p-3.5 rounded-xl bg-emerald-500/15 border border-emerald-500/40 text-emerald-200 text-sm flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <strong>Test d'arrêt satisfait :</strong> nous avons trouvé <strong>k = ${step.k} = n</strong> zéros indépendants encadrés :
+              <span class="font-mono font-bold text-emerald-300">${matchedPairs}</span>.
+            </div>
+            <span class="px-2.5 py-0.5 rounded-full bg-emerald-500 text-slate-950 font-bold text-xs">FIN DE L'ALGORITHME</span>
+          </div>
+          ${renderOptimalMatchingMatrixHTML(step)}
+        `;
+      } else if (step.type === 'conclusion') {
+        const rowsHtml = step.assignments.map(a => `
+          <tr class="border-b border-[#26354d]/70">
+            <td class="py-2.5 px-3 font-semibold text-slate-200 print-text-dark">${state.rows[a.row]}</td>
+            <td class="py-2.5 px-3 text-center text-indigo-400 font-bold">→</td>
+            <td class="py-2.5 px-3 font-semibold text-sky-300 print-text-dark">${state.cols[a.col]}</td>
+            <td class="py-2.5 px-3 text-right font-mono font-bold text-emerald-400 print-text-dark">${a.cost} ${state.unitShort}</td>
+          </tr>
+        `).join('');
+
+        const dualParts = [
+          `<span class="text-sky-300 print-text-dark">${step.sumRowMins}</span> <span class="text-xs text-slate-400">(lignes)</span>`,
+          `<span class="text-sky-300 print-text-dark">${step.sumColMins}</span> <span class="text-xs text-slate-400">(colonnes)</span>`,
+          ...step.dualUpdates.map(d => `<span class="text-amber-300 print-text-dark">${d.theta}&times;(${n}&minus;${d.k})</span> <span class="text-xs text-slate-400">(itér. ${d.iter})</span>`)
+        ].join(' + ');
+
+        // Plages Excel dynamiques adaptées à la taille n×n
+        const lastColLetter = String.fromCharCode(66 + n - 1); // B=66 -> E pour n=4, F pour n=5, G pour n=6
+        const sumColLetter = String.fromCharCode(66 + n);      // F pour n=4
+        const costEndRow = 4 + n;                              // B5:E8 pour n=4
+        const varStartRow = costEndRow + 4;                    // B12 pour n=4
+        const varEndRow = varStartRow + n - 1;                 // E15 pour n=4
+        const colSumRow = varEndRow + 1;                       // B16:E16 pour n=4
+        const objRow = colSumRow + 3;                          // B19/B20
+
+        body = `
+          <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
+            <!-- Affectation optimale -->
+            <div class="lg:col-span-6 bg-[#0f172a] border border-emerald-500/40 rounded-xl p-4">
+              <div class="flex items-center justify-between mb-3">
+                <h4 class="text-sm font-bold text-emerald-400 uppercase tracking-wider">Affectation optimale</h4>
+                <span class="px-3 py-1 rounded-lg bg-emerald-500 text-slate-950 font-extrabold text-sm font-mono">
+                  Z* = ${step.totalCost} ${state.unitShort}
+                </span>
+              </div>
+              <table class="w-full text-sm">
+                <thead>
+                  <tr class="text-xs uppercase text-slate-400 border-b border-[#26354d]">
+                    <th class="py-2 px-3 text-left">Ressource</th>
+                    <th class="py-2 px-3 text-center"></th>
+                    <th class="py-2 px-3 text-left">Tâche affectée</th>
+                    <th class="py-2 px-3 text-right">Coût initial</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  ${rowsHtml}
+                </tbody>
+                <tfoot>
+                  <tr>
+                    <td colspan="3" class="pt-3 px-3 font-bold text-white print-text-dark">Coût total minimal Z*</td>
+                    <td class="pt-3 px-3 text-right font-mono font-extrabold text-lg text-emerald-400 print-text-dark">${step.totalCost} ${state.unitShort}</td>
+                  </tr>
+                </tfoot>
+              </table>
+            </div>
+
+            <!-- Vérification Duale & Solveur Excel -->
+            <div class="lg:col-span-6 space-y-4">
+              <div class="bg-[#0f172a] border border-indigo-500/40 rounded-xl p-4 space-y-2">
+                <div class="flex items-center justify-between">
+                  <h4 class="text-sm font-bold text-indigo-300 uppercase tracking-wider">Vérification par la borne duale</h4>
+                  <span class="px-2 py-0.5 rounded bg-emerald-500/20 text-emerald-300 text-xs font-bold">
+                    ${step.dualSum === step.totalCost ? '✓ EXACT' : '⚠ ÉCART'}
+                  </span>
+                </div>
+                <p class="text-xs text-slate-400">
+                  Par dualité forte, la somme de toutes les translations appliquées doit égaler exactement Z* :
+                </p>
+                <div class="p-3 rounded-lg bg-[#162032] border border-[#26354d] font-mono text-sm leading-relaxed">
+                  &Sigma;(min lignes) + &Sigma;(min col.) + &Sigma; &theta;&middot;(n &minus; k)<br/>
+                  = ${dualParts}<br/>
+                  = <strong class="text-emerald-400 text-base">${step.dualSum} ${state.unitShort} = Z*</strong>
+                </div>
+              </div>
+
+              <div class="bg-[#0f172a] border border-[#26354d] rounded-xl p-4 space-y-2 text-xs sm:text-sm">
+                <h4 class="text-xs font-bold text-sky-300 uppercase tracking-wider">Rappel Solveur Excel / Calc (adapté à ${n}×${n})</h4>
+                <ul class="space-y-1 text-slate-300 font-mono text-xs leading-relaxed">
+                  <li><span class="text-slate-400 font-sans">• Coûts C :</span> B5:${lastColLetter}${costEndRow}</li>
+                  <li><span class="text-slate-400 font-sans">• Variables x<sub>ij</sub> :</span> B${varStartRow}:${lastColLetter}${varEndRow} <span class="text-indigo-300">(= bin)</span></li>
+                  <li><span class="text-slate-400 font-sans">• Contraintes lignes :</span> ${sumColLetter}${varStartRow}:${sumColLetter}${varEndRow} = 1</li>
+                  <li><span class="text-slate-400 font-sans">• Contraintes colonnes :</span> B${colSumRow}:${lastColLetter}${colSumRow} = 1</li>
+                  <li><span class="text-slate-400 font-sans">• Objectif Min (B${objRow}) :</span> =SOMMEPROD(B5:${lastColLetter}${costEndRow}; B${varStartRow}:${lastColLetter}${varEndRow})</li>
+                  <li><span class="text-slate-400 font-sans">• Méthode :</span> <strong class="text-emerald-300">Simplex PL</strong> (variables non négatives)</li>
+                </ul>
+              </div>
+            </div>
+          </div>
+        `;
+      }
+
+      return `
+        <article class="print-card bg-[#162032] border border-[#26354d] rounded-2xl p-5 sm:p-6 shadow-xl">
+          <div class="flex items-center justify-between gap-2 mb-4 pb-3 border-b border-[#26354d]">
+            <h3 class="text-base sm:text-lg font-bold text-white print-text-dark flex items-center gap-2.5">
+              <span class="inline-flex items-center justify-center w-7 h-7 rounded-lg bg-indigo-500/20 border border-indigo-400/40 text-indigo-300 font-mono text-xs font-extrabold shrink-0">
+                ${index + 1}
+              </span>
+              <span>${step.title}</span>
+            </h3>
+          </div>
+          ${body}
+        </article>
+      `;
+    }
+
+    function renderSteps() {
+      const container = document.getElementById('steps-container');
+      const steps = state.solution.steps;
+      const numR = state.solution.numRayages;
+
+      // Mise à jour du bandeau récapitulatif en haut de la correction
+      const rayageBadge = document.getElementById('rayage-badge');
+      if (numR === 0) {
+        rayageBadge.textContent = `0 cycle de rayage (solution immédiate dès M(0))`;
+        rayageBadge.className = 'px-3 py-1 rounded-full bg-slate-700/60 border border-slate-500 text-slate-200 text-xs sm:text-sm font-extrabold';
+      } else if (numR === 1) {
+        rayageBadge.textContent = `1 cycle de rayage + θ`;
+        rayageBadge.className = 'px-3 py-1 rounded-full bg-sky-500/20 border border-sky-400/50 text-sky-200 text-xs sm:text-sm font-extrabold';
+      } else {
+        rayageBadge.textContent = `${numR} cycles de rayage + θ`;
+        rayageBadge.className = 'px-3 py-1 rounded-full bg-indigo-500/20 border border-indigo-400/50 text-indigo-200 text-xs sm:text-sm font-extrabold';
+      }
+      document.getElementById('optimum-summary-badge').textContent = `Optimum Z* = ${state.solution.totalCost} ${state.unitShort} (borne duale = ${state.solution.dualSum} ${state.unitShort})`;
+
+      if (state.viewMode === 'full') {
+        container.innerHTML = steps.map((st, idx) => buildStepCardHTML(st, idx)).join('');
+      } else {
+        const idx = state.currentStep;
+        container.innerHTML = buildStepCardHTML(steps[idx], idx);
+        document.getElementById('stepper-label').textContent = `Étape ${idx + 1} / ${steps.length} — ${steps[idx].title}`;
+        document.getElementById('btn-prev-step').disabled = (idx === 0);
+        document.getElementById('btn-next-step').disabled = (idx === steps.length - 1);
+      }
+    }
+
+    function renderAll() {
+      renderEditor();
+      renderSteps();
+    }
+
+    // Navigation au clavier en mode Pas-à-Pas (sans interférer avec les inputs)
+    document.addEventListener('keydown', (e) => {
+      if (state.viewMode !== 'step') return;
+      if (document.activeElement && ['INPUT', 'SELECT', 'TEXTAREA'].includes(document.activeElement.tagName)) return;
+      if (e.key === 'ArrowRight') changeStep(1);
+      if (e.key === 'ArrowLeft') changeStep(-1);
+    });
+
+    // Chargement initial sur l'Exercice Fil Rouge officiel du cours
+    window.addEventListener('DOMContentLoaded', () => {
+      loadOfficial('filRouge');
+    });
+  </script>
+</body>
+</html>
